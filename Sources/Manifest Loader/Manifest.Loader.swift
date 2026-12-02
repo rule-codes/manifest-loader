@@ -47,7 +47,7 @@ extension Manifest.Loader {
         from root: Swift.String,
         named filename: File.Path.Component,
         binding: Swift.String,
-        dependencies: [Dependency],
+        dependencies: [Manifest.Dependency],
         toolchain: Swift.String? = nil
     ) throws(Self.Error) -> Output {
         try load(
