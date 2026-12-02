@@ -1,0 +1,5 @@
+description: "Evaluates a Swift configuration manifest through SwiftPM and decodes its value."
+homepage: "https://rule.codes"
+readme:
+  family: E
+layer: compositions
