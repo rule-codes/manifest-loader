@@ -52,9 +52,9 @@ extension `Manifest Tests`.Test.Integration {
             }
 
             let fixtureRoot = "/tmp/swift-manifest-e2e-\(Swift.UInt64.random(in: .min ... .max))"
-            try Manifest._createDirectoryRecursive(at: fixtureRoot)
+            try Manifest.Loader._createDirectoryRecursive(at: fixtureRoot)
 
-            try Manifest._writeAtomic(
+            try Manifest.Loader._writeAtomic(
                 "let manifest: Int = 42\n",
                 to: fixtureRoot + "/Lint.swift"
             )
