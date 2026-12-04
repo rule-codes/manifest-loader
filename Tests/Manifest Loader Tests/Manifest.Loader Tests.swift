@@ -88,9 +88,13 @@ extension `Manifest Tests`.Test.Integration {
         _ candidates: [Swift.String]
     ) -> Swift.String? {
         for candidate in candidates {
-            guard let directory = try? File.Directory(validating: candidate) else { continue }
-            guard (try? directory.entries()) != nil else { continue }
-            return candidate
+            do {
+                let directory = try File.Directory(validating: candidate)
+                _ = try directory.entries()
+                return candidate
+            } catch {
+                continue
+            }
         }
         return nil
     }
