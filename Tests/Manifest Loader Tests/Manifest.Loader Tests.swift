@@ -62,7 +62,7 @@ extension `Manifest Tests`.Test.Integration {
             let result = try Manifest.Loader.load(
                 Int.self,
                 from: fixtureRoot,
-                named: "Lint.swift",
+                named: File.Path.Component(unchecked: "Lint.swift"),
                 binding: "manifest",
                 dependencies: [
                     Manifest.Dependency(
@@ -101,7 +101,7 @@ extension `Manifest Tests`.Test.Integration {
 
     private static func _testImagePath() -> Swift.String? {
         #if canImport(Darwin)
-            var info = Dl_info()
+            var info = unsafe Dl_info()
             guard unsafe dladdr(#dsohandle, &info) != 0, let name = unsafe info.dli_fname else { return nil }
             return unsafe Swift.String(cString: name)
         #else
