@@ -20,7 +20,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
         .package(url: "https://github.com/rule-codes/json", branch: "main"),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
-        .package(url: "https://github.com/rule-codes/iso-9899", branch: "main"),
+        .package(url: "https://github.com/rule-codes/iso-9899", branch: "main", traits: ["String"]),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
     ],
     targets: [
