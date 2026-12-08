@@ -2,4 +2,4 @@ description: "Evaluates a Swift configuration manifest through SwiftPM and decod
 homepage: "https://rule.codes"
 readme:
   family: E
-layer: compositions
+class: composition
