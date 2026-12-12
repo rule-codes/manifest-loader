@@ -1,4 +1,5 @@
 import File_System
+import JSON
 import Path
 import Testing
 
@@ -18,9 +19,13 @@ extension `Manifest Tests` {
 
 extension `Manifest Tests`.Test.Integration {
 
+    struct Count: RawRepresentable, JSON.Coded, Equatable {
+        let rawValue: Int
+    }
+
     #if !os(Windows)
         @Test
-        func `driver shim round-trips Int through swift run subprocess`() throws {
+        func `driver shim round-trips a coded value through swift run subprocess`() throws {
             let testFilePath: Swift.String = #filePath
             let manifestPackageRoot = Self._directoryAncestor(of: testFilePath, levels: 3)
             let foundationsRoot = Self._directoryAncestor(of: manifestPackageRoot, levels: 1)
@@ -55,12 +60,12 @@ extension `Manifest Tests`.Test.Integration {
             try Manifest.Loader._createDirectoryRecursive(at: fixtureRoot)
 
             try Manifest.Loader._writeAtomic(
-                "let manifest: Int = 42\n",
+                "import JSON\nstruct Count: RawRepresentable, JSON.Coded { let rawValue: Int }\nlet manifest = Count(rawValue: 42)\n",
                 to: fixtureRoot + "/Lint.swift"
             )
 
             let result = try Manifest.Loader.load(
-                Int.self,
+                Count.self,
                 from: fixtureRoot,
                 named: File.Path.Component(unchecked: "Lint.swift"),
                 binding: "manifest",
@@ -80,7 +85,7 @@ extension `Manifest Tests`.Test.Integration {
                 ]
             )
 
-            #expect(result == 42)
+            #expect(result == Count(rawValue: 42))
         }
     #endif
 

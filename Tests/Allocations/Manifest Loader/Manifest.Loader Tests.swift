@@ -1,8 +1,13 @@
 #if (os(macOS) || os(Linux)) && !DEBUG
     import Benchmark
     import File_System
+    import JSON
     import Manifest_Loader
     import Testing
+
+    private struct Count: RawRepresentable, JSON.Coded {
+        let rawValue: Int
+    }
 
     extension Allocations {
         static let unwritable = "/dev/null/manifest"
@@ -18,7 +23,7 @@
             // CEILING: the paths of the driver project, the File.Path of rule-codes/file-system and the error text are strings.
             Self.record("Manifest.Loader.load(_:configuration:)", expected: 18) {
                 do throws(Manifest.Loader.Error) {
-                    Benchmark.consume(try Manifest.Loader.load(Int.self, configuration: Self.configuration))
+                    Benchmark.consume(try Manifest.Loader.load(Count.self, configuration: Self.configuration))
                 } catch {}
             }
         }
@@ -30,7 +35,7 @@
                 do throws(Manifest.Loader.Error) {
                     Benchmark.consume(
                         try Manifest.Loader.load(
-                            Int.self,
+                            Count.self,
                             from: Self.unwritable,
                             named: File.Path.Component(unchecked: "Lint.swift"),
                             binding: "manifest",

@@ -40,6 +40,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Manifest Loader"),
                 .product(name: "File System", package: "file-system"),
+                .product(name: "JSON", package: "json"),
                 .product(name: "Path", package: "path"),
             ]
         ),

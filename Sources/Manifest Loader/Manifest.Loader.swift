@@ -12,7 +12,7 @@ extension Manifest {
 
 extension Manifest.Loader {
 
-    public static func load<Output: JSON.Serializable>(
+    public static func load<Output: JSON.Coded>(
         _ output: Output.Type,
         configuration: Manifest.Configuration
     ) throws(Self.Error) -> Output {
@@ -35,14 +35,13 @@ extension Manifest.Loader {
         let captured: Swift.String = try _readCapturedOutput(at: outputPath)
 
         do throws(JSON.Error) {
-            let json = try JSON.parse(captured)
-            return try Output(json: json)
+            return try Output.coder.parse(captured)
         } catch {
             throw .decoding(error)
         }
     }
 
-    public static func load<Output: JSON.Serializable>(
+    public static func load<Output: JSON.Coded>(
         _ output: Output.Type,
         from root: Swift.String,
         named filename: File.Path.Component,
@@ -238,9 +237,14 @@ extension Manifest.Loader {
             "enum __SwiftManifestDriver {",
             "    static func main() throws {",
             "        let outputPath = CommandLine.arguments[1]",
-            "        let json = \(binding).jsonString()",
             "        let path = try File.Path(outputPath)",
-            "        try File(path).write.atomic(json)",
+            "        try File(path).write.atomic(text(\(binding)))",
+            "    }",
+            "",
+            "    static func text<Value: JSON.Coded>(_ value: Value) throws(JSON.Error) -> Swift.String {",
+            "        var bytes: [UInt8] = []",
+            "        try Value.coder.serialize(value, into: &bytes)",
+            "        return Swift.String(decoding: bytes, as: UTF8.self)",
             "    }",
             "}",
             "",
