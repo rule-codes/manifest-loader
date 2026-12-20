@@ -13,7 +13,7 @@
         static let unwritable = "/dev/null/manifest"
         static let configuration = Manifest.Configuration(
             root: unwritable,
-            filename: "Lint.swift",
+            filename: File.Path.Component(unchecked: "Lint.swift"),
             binding: "manifest",
             dependencies: []
         )

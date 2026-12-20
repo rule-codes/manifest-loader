@@ -19,9 +19,9 @@ extension Manifest.Loader {
 
         let evalRoot =
             configuration.root
-            + "/.swift-manifest/" + configuration.filename
+            + "/.swift-manifest/" + configuration.filename.string
         let outputPath = evalRoot + "/.output.json"
-        let manifestSourcePath = configuration.root + "/" + configuration.filename
+        let manifestSourcePath = configuration.root + "/" + configuration.filename.string
 
         try _materialize(
             evalRoot: evalRoot,
@@ -53,7 +53,7 @@ extension Manifest.Loader {
             output,
             configuration: Manifest.Configuration(
                 root: root,
-                filename: filename.string,
+                filename: filename,
                 binding: binding,
                 dependencies: dependencies,
                 toolchain: toolchain
@@ -87,7 +87,7 @@ extension Manifest.Loader {
         try _writeAtomic(driverSwift, to: driverDir + "/Driver.swift")
 
         let manifestBytes: Swift.String = try _readEntireFile(at: manifestSourcePath)
-        try _writeAtomic(manifestBytes, to: driverDir + "/" + configuration.filename)
+        try _writeAtomic(manifestBytes, to: driverDir + "/" + configuration.filename.string)
     }
 
     @usableFromInline
@@ -202,7 +202,7 @@ extension Manifest.Loader {
 
         for dep in configuration.dependencies {
             lines.append(
-                "                .product(name: \"\(dep.product)\", package: \"\(dep.name)\"),"
+                "                .product(name: \"\(dep.product.underlying)\", package: \"\(dep.name)\"),"
             )
         }
 
