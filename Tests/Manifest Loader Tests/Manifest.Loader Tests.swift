@@ -57,11 +57,11 @@ extension `Manifest Tests`.Test.Integration {
             }
 
             let fixtureRoot = "/tmp/swift-manifest-e2e-\(Swift.UInt64.random(in: .min ... .max))"
-            try Manifest.Loader._createDirectoryRecursive(at: fixtureRoot)
+            try Manifest.Loader._createDirectoryRecursive(at: Manifest.Loader._path(fixtureRoot))
 
             try Manifest.Loader._writeAtomic(
                 "import JSON\nstruct Count: RawRepresentable, JSON.Coded { let rawValue: Int }\nlet manifest = Count(rawValue: 42)\n",
-                to: fixtureRoot + "/Lint.swift"
+                to: Manifest.Loader._path(fixtureRoot + "/Lint.swift")
             )
 
             let result = try Manifest.Loader.load(

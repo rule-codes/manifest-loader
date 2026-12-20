@@ -20,8 +20,8 @@ extension Manifest.Loader {
         let evalRoot =
             configuration.root
             + "/.swift-manifest/" + configuration.filename.string
-        let outputPath = evalRoot + "/.output.json"
-        let manifestSourcePath = configuration.root + "/" + configuration.filename.string
+        let outputPath = try _path(evalRoot + "/.output.json")
+        let manifestSourcePath = try _path(configuration.root + "/" + configuration.filename.string)
 
         try _materialize(
             evalRoot: evalRoot,
@@ -66,79 +66,70 @@ extension Manifest.Loader {
     @usableFromInline
     internal static func _materialize(
         evalRoot: Swift.String,
-        outputPath: Swift.String,
-        manifestSourcePath: Swift.String,
+        outputPath: File.Path,
+        manifestSourcePath: File.Path,
         configuration: Manifest.Configuration
     ) throws(Self.Error) {
         let driverDir = evalRoot + "/Sources/Driver"
 
-        try _createDirectoryRecursive(at: driverDir)
+        try _createDirectoryRecursive(at: try _path(driverDir))
 
         let packageSwift = _renderPackageSwift(
             evalRoot: evalRoot,
             configuration: configuration
         )
-        try _writeAtomic(packageSwift, to: evalRoot + "/Package.swift")
+        try _writeAtomic(packageSwift, to: try _path(evalRoot + "/Package.swift"))
 
         let driverSwift = _renderDriverMain(
             binding: configuration.binding,
             imports: configuration.dependencies.flatMap(\.imports)
         )
-        try _writeAtomic(driverSwift, to: driverDir + "/Driver.swift")
+        try _writeAtomic(driverSwift, to: try _path(driverDir + "/Driver.swift"))
 
         let manifestBytes: Swift.String = try _readEntireFile(at: manifestSourcePath)
-        try _writeAtomic(manifestBytes, to: driverDir + "/" + configuration.filename.string)
+        try _writeAtomic(manifestBytes, to: try _path(driverDir + "/" + configuration.filename.string))
+    }
+
+    @usableFromInline
+    internal static func _path(_ text: Swift.String) throws(Self.Error) -> File.Path {
+        do throws(Path.Error) {
+            return try File.Path(text)
+        } catch {
+            throw .projectMaterialization(reason: "invalid path \(text): \(error)")
+        }
     }
 
     @usableFromInline
     internal static func _createDirectoryRecursive(
-        at absolutePath: Swift.String
+        at path: File.Path
     )
         throws(Self.Error)
     {
-        let path: File.Path
-        do throws(Path.Error) {
-            path = try File.Path(absolutePath)
-        } catch {
-            throw .projectMaterialization(reason: "invalid path \(absolutePath): \(error)")
-        }
         do throws(File.System.Create.Directory.Error) {
             try File.Directory(path).create.recursive()
         } catch {
-            throw .projectMaterialization(reason: "create directory \(absolutePath): \(error)")
+            throw .projectMaterialization(reason: "create directory \(path.string): \(error)")
         }
     }
 
     @usableFromInline
     internal static func _writeAtomic(
         _ contents: Swift.String,
-        to absolutePath: Swift.String
+        to path: File.Path
     ) throws(Self.Error) {
-        let path: File.Path
-        do throws(Path.Error) {
-            path = try File.Path(absolutePath)
-        } catch {
-            throw .projectMaterialization(reason: "invalid path \(absolutePath): \(error)")
-        }
         do throws(File.System.Write.Atomic.Error) {
             try File(path).write.atomic(contents)
         } catch {
-            throw .projectMaterialization(reason: "write \(absolutePath): \(error)")
+            throw .projectMaterialization(reason: "write \(path.string): \(error)")
         }
     }
 
     @usableFromInline
     internal static func _readEntireFile(
-        at absolutePath: Swift.String
+        at path: File.Path
     )
         throws(Self.Error) -> Swift.String
     {
-        let path: File.Path
-        do throws(Path.Error) {
-            path = try File.Path(absolutePath)
-        } catch {
-            throw .outputCaptureFailed(reason: "invalid path \(absolutePath): \(error)")
-        }
         let bytes: [Byte]
         do throws(Either<File.System.Read.Full.Error, Never>) {
             bytes = try File(path).read.full { (span: Swift.Span<Byte>) -> [Byte] in
@@ -150,18 +141,18 @@ extension Manifest.Loader {
                 return array
             }
         } catch {
-            throw .outputCaptureFailed(reason: "read \(absolutePath): \(error.value)")
+            throw .outputCaptureFailed(reason: "read \(path.string): \(error.value)")
         }
         return Swift.String(decoding: bytes, as: UTF8.self)
     }
 
     @usableFromInline
     internal static func _readCapturedOutput(
-        at absolutePath: Swift.String
+        at path: File.Path
     )
         throws(Self.Error) -> Swift.String
     {
-        try _readEntireFile(at: absolutePath)
+        try _readEntireFile(at: path)
     }
 }
 
@@ -257,7 +248,7 @@ extension Manifest.Loader {
     @usableFromInline
     internal static func _runDriver(
         evalRoot: Swift.String,
-        outputPath: Swift.String,
+        outputPath: File.Path,
         configuration: Manifest.Configuration
     ) throws(Self.Error) {
         let executable: Swift.String
@@ -275,7 +266,7 @@ extension Manifest.Loader {
                 "run",
                 "--package-path", evalRoot,
                 "Driver",
-                outputPath,
+                outputPath.string,
             ]
 
         let status: Process.Status
