@@ -4,7 +4,7 @@ public import Process
 
 extension Manifest.Loader {
 
-    public enum Error: Swift.Error, Sendable {
+    public enum Error: Swift.Error {
 
         case invalidInput(reason: Swift.String)
 
@@ -19,3 +19,6 @@ extension Manifest.Loader {
         case decoding(JSON.Error)
     }
 }
+
+extension Manifest.Loader.Error: Swift.Equatable {}
+extension Manifest.Loader.Error: Swift.Hashable {}
