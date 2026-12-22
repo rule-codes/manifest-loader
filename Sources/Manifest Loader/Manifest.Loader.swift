@@ -20,16 +20,10 @@ extension Manifest.Loader {
         let evalRoot =
             configuration.root
             + "/.swift-manifest/" + configuration.filename.string
+
+        try _materialize(evalRoot: evalRoot, configuration: configuration)
+
         let outputPath = try _path(evalRoot + "/.output.json")
-        let manifestSourcePath = try _path(configuration.root + "/" + configuration.filename.string)
-
-        try _materialize(
-            evalRoot: evalRoot,
-            outputPath: outputPath,
-            manifestSourcePath: manifestSourcePath,
-            configuration: configuration
-        )
-
         try _runDriver(evalRoot: evalRoot, outputPath: outputPath, configuration: configuration)
 
         let captured: Swift.String = try _readCapturedOutput(at: outputPath)
@@ -66,8 +60,6 @@ extension Manifest.Loader {
     @usableFromInline
     internal static func _materialize(
         evalRoot: Swift.String,
-        outputPath: File.Path,
-        manifestSourcePath: File.Path,
         configuration: Manifest.Configuration
     ) throws(Self.Error) {
         let driverDir = evalRoot + "/Sources/Driver"
@@ -86,7 +78,9 @@ extension Manifest.Loader {
         )
         try _writeAtomic(driverSwift, to: try _path(driverDir + "/Driver.swift"))
 
-        let manifestBytes: Swift.String = try _readEntireFile(at: manifestSourcePath)
+        let manifestBytes: Swift.String = try _readEntireFile(
+            at: try _path(configuration.root + "/" + configuration.filename.string)
+        )
         try _writeAtomic(manifestBytes, to: try _path(driverDir + "/" + configuration.filename.string))
     }
 

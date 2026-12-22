@@ -21,7 +21,7 @@
         @Test
         func `Manifest.Loader.load(_:configuration:) refuses a root it cannot create`() {
             // CEILING: the paths of the driver project, the File.Path of rule-codes/file-system and the error text are strings.
-            Self.record("Manifest.Loader.load(_:configuration:)", expected: 18) {
+            Self.record("Manifest.Loader.load(_:configuration:)", expected: 16) {
                 do throws(Manifest.Loader.Error) {
                     Benchmark.consume(try Manifest.Loader.load(Count.self, configuration: Self.configuration))
                 } catch {}
@@ -31,7 +31,7 @@
         @Test
         func `Manifest.Loader.load(_:from:named:binding:dependencies:toolchain:) refuses a root it cannot create`() {
             // CEILING: as load(_:configuration:).
-            Self.record("Manifest.Loader.load(_:from:named:binding:dependencies:toolchain:)", expected: 18) {
+            Self.record("Manifest.Loader.load(_:from:named:binding:dependencies:toolchain:)", expected: 16) {
                 do throws(Manifest.Loader.Error) {
                     Benchmark.consume(
                         try Manifest.Loader.load(
