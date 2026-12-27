@@ -62,6 +62,22 @@
         }
 
         @Test
+        func `the traits of a dependency stand in the generated manifest`() throws {
+            try withRoot(output: "42") { root in
+                _ = try load(
+                    root,
+                    dependencies: [
+                        Manifest.Dependency(path: "/work/lint", name: "lint", product: "Linter", imports: ["Linter"], traits: ["Runner"]),
+                        Manifest.Dependency(path: "/work/json", name: "json", product: "JSON", imports: ["JSON"]),
+                    ]
+                )
+                let manifest = try text(root + "/.swift-manifest/Lint.swift/Package.swift")
+                #expect(manifest.contains(#".package(path: "/work/lint", traits: ["Runner"]),"#))
+                #expect(manifest.contains(#".package(path: "/work/json"),"#))
+            }
+        }
+
+        @Test
         func `output that is no value of the type is a decoding error`() throws {
             try withRoot(output: #""many""#) { root in
                 let error = #expect(throws: Manifest.Loader.Error.self) { try load(root) }

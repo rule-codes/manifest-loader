@@ -167,7 +167,7 @@ extension Manifest.Loader {
         ]
 
         for dep in configuration.dependencies {
-            lines.append("        .package(path: \"\(dep.path)\"),")
+            lines.append("        .package(path: \"\(dep.path)\"\(_renderTraits(dep.traits))),")
         }
 
         lines.append(contentsOf: [
@@ -194,6 +194,11 @@ extension Manifest.Loader {
         ])
 
         return lines.joined(separator: "\n")
+    }
+
+    @usableFromInline
+    internal static func _renderTraits(_ traits: [Swift::String]) -> Swift::String {
+        traits.isEmpty ? "" : ", traits: [" + traits.map { "\"\($0)\"" }.joined(separator: ", ") + "]"
     }
 
     @usableFromInline
