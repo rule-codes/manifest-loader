@@ -125,17 +125,10 @@ extension Manifest.Loader {
         throws(Self.Error) -> Swift.String
     {
         let bytes: [Byte]
-        do throws(Either<File.System.Read.Full.Error, Never>) {
-            bytes = try File(path).read.full { (span: Swift.Span<Byte>) -> [Byte] in
-                var array: [Byte] = []
-                array.reserveCapacity(span.count)
-                for i in (0..<span.count) {
-                    array.append(span[i])
-                }
-                return array
-            }
+        do throws(File.System.Read.Full.Error) {
+            bytes = try File(path).read.bytes()
         } catch {
-            throw .outputCaptureFailed(reason: "read \(path.string): \(error.value)")
+            throw .outputCaptureFailed(reason: "read \(path.string): \(error)")
         }
         return Swift.String(decoding: bytes, as: UTF8.self)
     }

@@ -42,6 +42,7 @@ let package = Package(
                 .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Path", package: "path"),
+                .product(name: "Process", package: "process"),
             ]
         ),
     ],
