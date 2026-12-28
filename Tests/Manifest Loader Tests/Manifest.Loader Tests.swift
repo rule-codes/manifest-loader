@@ -66,12 +66,13 @@ struct `Manifest.Loader Tests` {
     @Test
     func `a manifest that does not exist is refused`() throws {
         try withRoot(output: "42") { root in
+            let missing = try File.Path(root + "/None.swift").string
             let error = #expect(throws: Manifest.Loader.Error.self) { try load(root, named: File.Path.Component(unchecked: "None.swift")) }
             guard case .outputCaptureFailed(let reason)? = error else {
                 Issue.record("expected outputCaptureFailed, got \(String(describing: error))")
                 return
             }
-            #expect(reason.hasPrefix("read \(root)/None.swift: "))
+            #expect(reason.hasPrefix("read \(missing): "))
         }
     }
 
@@ -89,14 +90,14 @@ struct `Manifest.Loader Tests` {
     @Test
     func `a file that cannot be written is refused, and the error names it`() throws {
         try withRoot { root in
-            let taken = root + "/.swift-manifest/Lint.swift/Package.swift"
-            try File.Directory(File.Path(taken)).create.recursive()
+            let taken = try File.Path(root + "/.swift-manifest/Lint.swift/Package.swift")
+            try File.Directory(taken).create.recursive()
             let error = #expect(throws: Manifest.Loader.Error.self) { try load(root) }
             guard case .projectMaterialization(let reason)? = error else {
                 Issue.record("expected projectMaterialization, got \(String(describing: error))")
                 return
             }
-            #expect(reason.hasPrefix("write \(taken): "))
+            #expect(reason.hasPrefix("write \(taken.string): "))
         }
     }
 
