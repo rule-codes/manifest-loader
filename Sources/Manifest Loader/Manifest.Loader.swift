@@ -167,7 +167,7 @@ extension Manifest.Loader {
         ]
 
         for dep in configuration.dependencies {
-            lines.append("        .package(path: \"\(dep.path)\"\(_renderTraits(dep.traits))),")
+            lines.append("        .package(path: \"\(_escaped("\(dep.path)"))\"\(_renderTraits(dep.traits))),")
         }
 
         lines.append(contentsOf: [
@@ -194,6 +194,18 @@ extension Manifest.Loader {
         ])
 
         return lines.joined(separator: "\n")
+    }
+
+    @usableFromInline
+    internal static func _escaped(_ text: Swift::String) -> Swift::String {
+        var escaped = ""
+        for character in text {
+            if character == "\\" || character == "\"" {
+                escaped.append("\\")
+            }
+            escaped.append(character)
+        }
+        return escaped
     }
 
     @usableFromInline
@@ -243,29 +255,18 @@ extension Manifest.Loader {
         outputPath: File.Path,
         configuration: Manifest.Configuration
     ) throws(Self.Error) {
-        let executable: Swift.String
-        let prefixArguments: [Swift.String]
-        if let toolchain = configuration.toolchain {
-            executable = toolchain
-            prefixArguments = []
-        } else {
-            executable = "/usr/bin/env"
-            prefixArguments = ["swift"]
-        }
-
-        let arguments: [Swift.String] =
-            prefixArguments + [
-                "run",
-                "--package-path", evalRoot,
-                "Driver",
-                outputPath.string,
-            ]
+        let arguments: [Swift.String] = [
+            "run",
+            "--package-path", evalRoot,
+            "Driver",
+            outputPath.string,
+        ]
 
         let status: Process.Status
         do throws(Process.Error) {
             status = try Process.Spawn.run(
                 Process.Spawn.Configuration(
-                    executable: executable,
+                    executable: configuration.toolchain ?? "swift",
                     arguments: arguments
                 )
             ).status

@@ -1,63 +1,125 @@
-#if !os(Windows)
-    import File_System
-    import JSON
-    import Manifest_Loader
-    import Path
-    import Process
-    import Testing
+import File_System
+import JSON
+import Manifest_Loader
+import Path
+import Process
+import Testing
 
-    #if canImport(Darwin)
-        import Darwin
-    #endif
+#if canImport(Darwin)
+    import Darwin
+#endif
 
-    @Suite
-    struct `Manifest.Loader Tests` {
+@Suite
+struct `Manifest.Loader Tests` {
 
-        struct Count: RawRepresentable, JSON.Coded, Equatable {
-            let rawValue: Int
+    struct Count: RawRepresentable, JSON.Coded, Equatable {
+        let rawValue: Int
+    }
+
+    static let manifest = "import JSON\nstruct Count: RawRepresentable, JSON.Coded { let rawValue: Int }\nlet manifest = Count(rawValue: 42)\n"
+
+    func withRoot(output: String? = nil, _ body: (String) throws -> Void) throws {
+        let root = try File.Path.Temporary.unique(prefix: "manifest-loader-")
+        let build = root.string + "/.swift-manifest/Lint.swift"
+        try File.Directory(File.Path(build)).create.recursive()
+        defer {
+            do throws(File.System.Delete.Error) { try File.Directory(root).delete.recursive() } catch { Issue.record(error) }
         }
-
-        static let manifest = "import JSON\nstruct Count: RawRepresentable, JSON.Coded { let rawValue: Int }\nlet manifest = Count(rawValue: 42)\n"
-
-        func withRoot(output: String? = nil, _ body: (String) throws -> Void) throws {
-            let root = try File.Path.Temporary.unique(prefix: "manifest-loader-")
-            let build = root.string + "/.swift-manifest/Lint.swift"
-            try File.Directory(File.Path(build)).create.recursive()
-            defer {
-                do throws(File.System.Delete.Error) { try File.Directory(root).delete.recursive() } catch { Issue.record(error) }
-            }
-            try File(File.Path(root.string + "/Lint.swift")).write.atomic(Self.manifest)
-            if let output {
-                try File(File.Path(build + "/.output.json")).write.atomic(output)
-            }
-            try body(root.string)
+        try File(File.Path(root.string + "/Lint.swift")).write.atomic(Self.manifest)
+        if let output {
+            try File(File.Path(build + "/.output.json")).write.atomic(output)
         }
+        try body(root.string)
+    }
 
-        func load(
-            _ root: String,
-            named filename: File.Path.Component = File.Path.Component(unchecked: "Lint.swift"),
-            dependencies: [Manifest.Dependency] = [],
-            toolchain: String = "/usr/bin/true"
-        ) throws(Manifest.Loader.Error) -> Count {
-            try Manifest.Loader.load(
-                Count.self,
-                from: root,
-                named: filename,
-                binding: "manifest",
-                dependencies: dependencies,
-                toolchain: toolchain
+    func load(
+        _ root: String,
+        named filename: File.Path.Component = File.Path.Component(unchecked: "Lint.swift"),
+        dependencies: [Manifest.Dependency] = [],
+        toolchain: String = "/usr/bin/true"
+    ) throws(Manifest.Loader.Error) -> Count {
+        try Manifest.Loader.load(
+            Count.self,
+            from: root,
+            named: filename,
+            binding: "manifest",
+            dependencies: dependencies,
+            toolchain: toolchain
+        )
+    }
+
+    func text(_ path: String) throws -> String {
+        try String(decoding: File(File.Path(path)).read.bytes(), as: UTF8.self)
+    }
+
+    @Test
+    func `a toolchain that does not exist is refused`() throws {
+        try withRoot(output: "42") { root in
+            let error = #expect(throws: Manifest.Loader.Error.self) { try load(root, toolchain: root + "/none") }
+            switch error {
+            case .driverProcess?, .driverNonZeroStatus?: break
+            default: Issue.record("expected a failure of the driver, got \(String(describing: error))")
+            }
+        }
+    }
+
+    @Test
+    func `a manifest that does not exist is refused`() throws {
+        try withRoot(output: "42") { root in
+            let error = #expect(throws: Manifest.Loader.Error.self) { try load(root, named: File.Path.Component(unchecked: "None.swift")) }
+            guard case .outputCaptureFailed(let reason)? = error else {
+                Issue.record("expected outputCaptureFailed, got \(String(describing: error))")
+                return
+            }
+            #expect(reason.hasPrefix("read \(root)/None.swift: "))
+        }
+    }
+
+    @Test
+    func `a root that is no path is refused`() throws {
+        #expect(
+            throws: Manifest.Loader.Error.projectMaterialization(
+                reason: "invalid path a\0b/.swift-manifest/Lint.swift/Sources/Driver: \(Path::Path.Error.containsInteriorNUL)"
             )
+        ) {
+            try load("a\0b")
         }
+    }
 
-        func text(_ path: String) throws -> String {
-            try String(decoding: File(File.Path(path)).read.bytes(), as: UTF8.self)
+    @Test
+    func `a file that cannot be written is refused, and the error names it`() throws {
+        try withRoot { root in
+            let taken = root + "/.swift-manifest/Lint.swift/Package.swift"
+            try File.Directory(File.Path(taken)).create.recursive()
+            let error = #expect(throws: Manifest.Loader.Error.self) { try load(root) }
+            guard case .projectMaterialization(let reason)? = error else {
+                Issue.record("expected projectMaterialization, got \(String(describing: error))")
+                return
+            }
+            #expect(reason.hasPrefix("write \(taken): "))
         }
+    }
 
+    #if !os(Windows)
         @Test
         func `the value is read from what the driver wrote`() throws {
             try withRoot(output: "42") { root in
                 let value = try load(root)
                 #expect(value == Count(rawValue: 42))
+            }
+        }
+
+        @Test
+        func `a backslash and a quote in a dependency path are escaped`() throws {
+            try withRoot(output: "42") { root in
+                _ = try load(
+                    root,
+                    dependencies: [
+                        Manifest.Dependency(path: #"C:\packages\"lint""#, name: "lint", product: "Linter", imports: ["Linter"])
+                    ]
+                )
+                let manifest = try text(root + "/.swift-manifest/Lint.swift/Package.swift")
+                #expect(manifest.contains(#".package(path: "C:\\packages\\\"lint\""),"#))
             }
         }
 
@@ -110,40 +172,6 @@
         }
 
         @Test
-        func `a toolchain that does not exist is refused`() throws {
-            try withRoot(output: "42") { root in
-                let error = #expect(throws: Manifest.Loader.Error.self) { try load(root, toolchain: root + "/none") }
-                switch error {
-                case .driverProcess?, .driverNonZeroStatus?: break
-                default: Issue.record("expected a failure of the driver, got \(String(describing: error))")
-                }
-            }
-        }
-
-        @Test
-        func `a manifest that does not exist is refused`() throws {
-            try withRoot(output: "42") { root in
-                let error = #expect(throws: Manifest.Loader.Error.self) { try load(root, named: File.Path.Component(unchecked: "None.swift")) }
-                guard case .outputCaptureFailed(let reason)? = error else {
-                    Issue.record("expected outputCaptureFailed, got \(String(describing: error))")
-                    return
-                }
-                #expect(reason.hasPrefix("read \(root)/None.swift: "))
-            }
-        }
-
-        @Test
-        func `a root that is no path is refused`() throws {
-            #expect(
-                throws: Manifest.Loader.Error.projectMaterialization(
-                    reason: "invalid path a\0b/.swift-manifest/Lint.swift/Sources/Driver: \(Path::Path.Error.containsInteriorNUL)"
-                )
-            ) {
-                try load("a\0b")
-            }
-        }
-
-        @Test
         func `a root that can hold no directory is refused, and the error names it`() {
             let error = #expect(throws: Manifest.Loader.Error.self) { try load("/dev/null/manifest") }
             guard case .projectMaterialization(let reason)? = error else {
@@ -151,20 +179,6 @@
                 return
             }
             #expect(reason.hasPrefix("create directory /dev/null/manifest/.swift-manifest/Lint.swift/Sources/Driver: "))
-        }
-
-        @Test
-        func `a file that cannot be written is refused, and the error names it`() throws {
-            try withRoot { root in
-                let taken = root + "/.swift-manifest/Lint.swift/Package.swift"
-                try File.Directory(File.Path(taken)).create.recursive()
-                let error = #expect(throws: Manifest.Loader.Error.self) { try load(root) }
-                guard case .projectMaterialization(let reason)? = error else {
-                    Issue.record("expected projectMaterialization, got \(String(describing: error))")
-                    return
-                }
-                #expect(reason.hasPrefix("write \(taken): "))
-            }
         }
 
         @Test
@@ -342,5 +356,5 @@
             }
             return current
         }
-    }
-#endif
+    #endif
+}
