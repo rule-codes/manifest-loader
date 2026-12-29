@@ -167,7 +167,7 @@ extension Manifest.Loader {
         ]
 
         for dep in configuration.dependencies {
-            lines.append("        .package(path: \"\(_escaped("\(dep.path)"))\"\(_renderTraits(dep.traits))),")
+            lines.append("        .package(path: \(Swift.String(reflecting: "\(dep.path)"))\(_renderTraits(dep.traits))),")
         }
 
         lines.append(contentsOf: [
@@ -194,18 +194,6 @@ extension Manifest.Loader {
         ])
 
         return lines.joined(separator: "\n")
-    }
-
-    @usableFromInline
-    internal static func _escaped(_ text: Swift::String) -> Swift::String {
-        var escaped = ""
-        for character in text {
-            if character == "\\" || character == "\"" {
-                escaped.append("\\")
-            }
-            escaped.append(character)
-        }
-        return escaped
     }
 
     @usableFromInline
