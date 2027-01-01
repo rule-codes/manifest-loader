@@ -236,13 +236,7 @@ struct `Manifest.Loader Tests` {
                             static func main() throws {
                                 let outputPath = CommandLine.arguments[1]
                                 let path = try File.Path(outputPath)
-                                try File(path).write.atomic(text(manifest))
-                            }
-
-                            static func text<Value: JSON.Coded>(_ value: Value) throws(JSON.Error) -> Swift.String {
-                                var bytes: [UInt8] = []
-                                try Value.coder.serialize(value, into: &bytes)
-                                return Swift.String(decoding: bytes, as: UTF8.self)
+                                try File(path).write.atomic(manifest.json.serialize())
                             }
                         }
 
